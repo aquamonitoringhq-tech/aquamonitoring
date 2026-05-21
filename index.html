@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AquaMonitor HQ</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@300;400;500&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<style>
+  :root {
+    --bg: #0a0f0d;
+    --bg2: #111a15;
+    --bg3: #162019;
+    --border: rgba(29,158,117,0.18);
+    --green: #1D9E75;
+    --green-light: #5DCAA5;
+    --green-dim: rgba(29,158,117,0.12);
+    --text: #e8f5f0;
+    --text2: #7ab89a;
+    --text3: #3d6b54;
+    --warn: #EF9F27;
+    --danger: #E24B4A;
+    --mono: 'DM Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Subtle grid background */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(29,158,117,0.04) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(29,158,117,0.04) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .container {
+    position: relative;
+    z-index: 1;
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 24px 20px 48px;
+  }
+
+  /* Header */
+  header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 32px;
+    padding-bottom: 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 500;
+    letter-spacing: -0.5px;
+    color: var(--text);
+  }
+
+  .logo span { color: var(--green); }
+
+  .status-pill {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    background: var(--green-dim);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 12px;
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--green-light);
+  }
+
+  .dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--green);
+    animation: pulse 2s ease-in-out infinite;
+  }
+
+  .dot.offline { background: var(--danger); animation: none; }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(0.8); }
+  }
+
+  /* Main temp display */
+  .temp-hero {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 32px;
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 24px;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .temp-hero::after {
+    content: '';
+    position: absolute;
+    top: -60px;
+    right: -60px;
+    width: 200px;
+    height: 200px;
+    background: radial-gradient(circle, rgba(29,158,117,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .temp-left { flex: 1; }
+
+  .temp-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    margin-bottom: 8px;
+  }
+
+  .temp-value {
+    font-family: var(--mono);
+    font-size: 72px;
+    font-weight: 300;
+    line-height: 1;
+    color: var(--text);
+    letter-spacing: -3px;
+  }
+
+  .temp-value .unit {
+    font-size: 28px;
+    color: var(--green);
+    letter-spacing: 0;
+    margin-left: 4px;
+  }
+
+  .temp-f {
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--text2);
+    margin-top: 8px;
+  }
+
+  .temp-right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+  }
+
+  .sensor-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text3);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 5px 10px;
+  }
+
+  .last-update {
+    font-size: 12px;
+    color: var(--text3);
+    font-family: var(--mono);
+    text-align: right;
+  }
+
+  /* Alert bar */
+  .alert-bar {
+    background: rgba(239,159,39,0.1);
+    border: 1px solid rgba(239,159,39,0.3);
+    border-radius: 10px;
+    padding: 12px 16px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    font-size: 13px;
+    color: var(--warn);
+    font-family: var(--mono);
+    display: none;
+  }
+
+  .alert-bar.visible { display: flex; }
+
+  /* Stats row */
+  .stats-row {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+    margin-bottom: 16px;
+  }
+
+  .stat-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+  }
+
+  .stat-label {
+    font-size: 11px;
+    font-family: var(--mono);
+    color: var(--text3);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 6px;
+  }
+
+  .stat-value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 400;
+    color: var(--text);
+  }
+
+  .stat-value .unit { font-size: 13px; color: var(--text2); margin-left: 2px; }
+
+  /* Chart */
+  .chart-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    margin-bottom: 16px;
+  }
+
+  .chart-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 20px;
+  }
+
+  .chart-title {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+  }
+
+  .range-pills {
+    display: flex;
+    gap: 6px;
+  }
+
+  .pill {
+    font-family: var(--mono);
+    font-size: 11px;
+    padding: 4px 10px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    color: var(--text3);
+    cursor: pointer;
+    background: transparent;
+    transition: all 0.2s;
+  }
+
+  .pill.active, .pill:hover {
+    background: var(--green-dim);
+    border-color: var(--green);
+    color: var(--green-light);
+  }
+
+  .chart-wrap { position: relative; height: 200px; }
+
+  /* Readings table */
+  .table-card {
+    background: var(--bg2);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 24px;
+    overflow: hidden;
+  }
+
+  .table-title {
+    font-size: 13px;
+    font-family: var(--mono);
+    color: var(--text2);
+    text-transform: uppercase;
+    letter-spacing: 0.08em;
+    margin-bottom: 16px;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-family: var(--mono);
+    font-size: 13px;
+  }
+
+  th {
+    text-align: left;
+    color: var(--text3);
+    font-size: 11px;
+    font-weight: 400;
+    padding: 0 0 10px;
+    border-bottom: 1px solid var(--border);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+  }
+
+  td {
+    padding: 10px 0;
+    border-bottom: 1px solid rgba(29,158,117,0.07);
+    color: var(--text);
+  }
+
+  tr:last-child td { border-bottom: none; }
+
+  .td-temp { color: var(--green-light); font-weight: 500; }
+
+  /* Loading / error states */
+  .loading {
+    text-align: center;
+    padding: 48px;
+    color: var(--text3);
+    font-family: var(--mono);
+    font-size: 14px;
+  }
+
+  .error-msg {
+    background: rgba(226,75,74,0.1);
+    border: 1px solid rgba(226,75,74,0.3);
+    border-radius: 10px;
+    padding: 16px;
+    color: var(--danger);
+    font-family: var(--mono);
+    font-size: 13px;
+    margin-bottom: 16px;
+    display: none;
+  }
+
+  .error-msg.visible { display: block; }
+
+  /* Refresh btn */
+  .refresh-btn {
+    background: var(--green-dim);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 14px;
+    color: var(--green-light);
+    font-family: var(--mono);
+    font-size: 12px;
+    cursor: pointer;
+    transition: all 0.2s;
+  }
+
+  .refresh-btn:hover { background: rgba(29,158,117,0.2); }
+
+  .unit-toggle {
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 500;
+    padding: 5px 14px;
+    border-radius: 20px;
+    border: 1px solid var(--border);
+    background: var(--green-dim);
+    color: var(--green-light);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 0.05em;
+  }
+  .unit-toggle:hover { background: rgba(29,158,117,0.2); }
+
+  @media (max-width: 600px) {
+    .temp-value { font-size: 52px; }
+    .stats-row { grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .stat-value { font-size: 18px; }
+    .temp-hero { padding: 20px; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <header>
+    <div class="logo">Aqua<span>Monitor</span> HQ</div>
+    <div style="display:flex;align-items:center;gap:10px;">
+      <button class="unit-toggle" id="unit-toggle" onclick="toggleUnit()">°C</button>
+      <div class="status-pill">
+        <div class="dot" id="status-dot"></div>
+        <span id="status-text">connecting...</span>
+      </div>
+    </div>
+  </header>
+
+  <div class="error-msg" id="error-msg"></div>
+
+  <div class="alert-bar" id="alert-bar">
+    ⚠ Temperature alert — threshold exceeded
+  </div>
+
+  <div class="temp-hero">
+    <div class="temp-left">
+      <div class="temp-label">Live temperature</div>
+      <div class="temp-value" id="temp-c">--<span class="unit">°C</span></div>
+      <div class="temp-f" id="temp-f">-- °F</div>
+    </div>
+    <div class="temp-right">
+      <div class="sensor-badge" id="sensor-name">sensor: --</div>
+      <div class="last-update" id="last-update">last update<br>--</div>
+      <button class="refresh-btn" onclick="loadData()">↻ refresh</button>
+    </div>
+  </div>
+
+  <div class="stats-row">
+    <div class="stat-card">
+      <div class="stat-label">Min (24h)</div>
+      <div class="stat-value" id="stat-min">--<span class="unit">°C</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Max (24h)</div>
+      <div class="stat-value" id="stat-max">--<span class="unit">°C</span></div>
+    </div>
+    <div class="stat-card">
+      <div class="stat-label">Readings</div>
+      <div class="stat-value" id="stat-count">--</div>
+    </div>
+  </div>
+
+  <div class="chart-card">
+    <div class="chart-header">
+      <div class="chart-title">Temperature history</div>
+      <div class="range-pills">
+        <button class="pill active" onclick="setRange(1, this)">1h</button>
+        <button class="pill" onclick="setRange(6, this)">6h</button>
+        <button class="pill" onclick="setRange(24, this)">24h</button>
+      </div>
+    </div>
+    <div class="chart-wrap">
+      <canvas id="tempChart"></canvas>
+    </div>
+  </div>
+
+  <div class="table-card">
+    <div class="table-title">Recent readings</div>
+    <div id="table-body">
+      <div class="loading">loading data...</div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+const SUPABASE_URL = 'https://fgvcgwolvfxxmgoaxnci.supabase.co';
+const SUPABASE_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImZndmNnd29sdmZ4eG1nb2F4bmNpIiwicm9sZSI6ImFub24iLCJpYXQiOjE3Nzc4MDg4NTMsImV4cCI6MjA5MzM4NDg1M30.Nf5l9XRTc7blT0o2m6NhJOsZTRr9QKDffcpbHGmMc2w';
+const ALERT_THRESHOLD_C = 30;
+
+let chart = null;
+let currentHours = 1;
+let allData = [];
+let useFahrenheit = false;
+
+function toggleUnit() {
+  useFahrenheit = !useFahrenheit;
+  document.getElementById('unit-toggle').textContent = useFahrenheit ? '°F' : '°C';
+  if (allData.length) renderAll(allData);
+}
+
+function getTemp(r) {
+  return useFahrenheit ? r.temp_f : r.temp_c;
+}
+
+function unitLabel() {
+  return useFahrenheit ? '°F' : '°C';
+}
+
+async function fetchReadings(hours) {
+  const since = new Date(Date.now() - hours * 3600 * 1000).toISOString();
+  const url = `${SUPABASE_URL}/rest/v1/leituras?select=*&criado_em=gte.${since}&order=criado_em.desc&limit=200`;
+  const res = await fetch(url, {
+    headers: {
+      'apikey': SUPABASE_KEY,
+      'Authorization': `Bearer ${SUPABASE_KEY}`
+    }
+  });
+  if (!res.ok) throw new Error(`Supabase error: ${res.status}`);
+  return res.json();
+}
+
+function formatTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
+}
+
+function formatDateTime(iso) {
+  const d = new Date(iso);
+  return d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit', hour12: true });
+}
+
+function updateStatus(online) {
+  const dot = document.getElementById('status-dot');
+  const txt = document.getElementById('status-text');
+  if (online) {
+    dot.className = 'dot';
+    txt.textContent = 'live';
+  } else {
+    dot.className = 'dot offline';
+    txt.textContent = 'offline';
+  }
+}
+
+function renderChart(data) {
+  const reversed = [...data].reverse();
+  const labels = reversed.map(r => formatTime(r.criado_em));
+  const values = reversed.map(r => parseFloat(getTemp(r).toFixed(2)));
+
+  const ctx = document.getElementById('tempChart').getContext('2d');
+  if (chart) chart.destroy();
+
+  chart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels,
+      datasets: [{
+        data: values,
+        borderColor: '#1D9E75',
+        borderWidth: 2,
+        pointRadius: data.length > 30 ? 0 : 3,
+        pointBackgroundColor: '#1D9E75',
+        tension: 0.4,
+        fill: true,
+        backgroundColor: (ctx) => {
+          const g = ctx.chart.ctx.createLinearGradient(0, 0, 0, 200);
+          g.addColorStop(0, 'rgba(29,158,117,0.2)');
+          g.addColorStop(1, 'rgba(29,158,117,0)');
+          return g;
+        }
+      }]
+    },
+    options: {
+      responsive: true,
+      maintainAspectRatio: false,
+      interaction: { intersect: false, mode: 'index' },
+      plugins: {
+        legend: { display: false },
+        tooltip: {
+          backgroundColor: '#162019',
+          borderColor: 'rgba(29,158,117,0.3)',
+          borderWidth: 1,
+          titleColor: '#7ab89a',
+          bodyColor: '#e8f5f0',
+          titleFont: { family: 'DM Mono', size: 11 },
+          bodyFont: { family: 'DM Mono', size: 13 },
+          callbacks: {
+            label: ctx => ` ${ctx.parsed.y.toFixed(1)} ${unitLabel()}`
+          }
+        }
+      },
+      scales: {
+        x: {
+          ticks: {
+            color: '#3d6b54',
+            font: { family: 'DM Mono', size: 10 },
+            maxTicksLimit: 8,
+            maxRotation: 0
+          },
+          grid: { color: 'rgba(29,158,117,0.06)' },
+          border: { color: 'rgba(29,158,117,0.15)' }
+        },
+        y: {
+          ticks: {
+            color: '#3d6b54',
+            font: { family: 'DM Mono', size: 10 },
+            callback: v => v.toFixed(1) + '°'
+          },
+          grid: { color: 'rgba(29,158,117,0.06)' },
+          border: { color: 'rgba(29,158,117,0.15)' }
+        }
+      }
+    }
+  });
+}
+
+function renderTable(data) {
+  const body = document.getElementById('table-body');
+  if (!data.length) {
+    body.innerHTML = '<div class="loading">no readings found</div>';
+    return;
+  }
+  const rows = data.slice(0, 10).map(r => `
+    <tr>
+      <td>${formatDateTime(r.criado_em)}</td>
+      <td class="td-temp">${r.temp_f.toFixed(1)} °F</td>
+      <td>${r.temp_c.toFixed(1)} °C</td>
+      <td style="color:var(--text3);font-size:11px">${r.sensor}</td>
+    </tr>
+  `).join('');
+
+  body.innerHTML = `
+    <table>
+      <thead><tr>
+        <th>Time</th><th>Temp F</th><th>Temp C</th><th>Sensor</th>
+      </tr></thead>
+      <tbody>${rows}</tbody>
+    </table>`;
+}
+
+function renderAll(data) {
+  const latest = data[0];
+  const primary = parseFloat(getTemp(latest).toFixed(1));
+  const secondary = useFahrenheit
+    ? `${latest.temp_c.toFixed(1)} °C`
+    : `${latest.temp_f.toFixed(1)} °F`;
+  const ul = unitLabel();
+
+  document.getElementById('temp-c').innerHTML = `${primary}<span class="unit">${ul}</span>`;
+  document.getElementById('temp-f').textContent = secondary;
+  document.getElementById('sensor-name').textContent = `sensor: ${latest.sensor}`;
+  document.getElementById('last-update').innerHTML = `last update<br>${formatDateTime(latest.criado_em)}`;
+
+  const temps = data.map(r => getTemp(r));
+  document.getElementById('stat-min').innerHTML = `${Math.min(...temps).toFixed(1)}<span class="unit">${ul}</span>`;
+  document.getElementById('stat-max').innerHTML = `${Math.max(...temps).toFixed(1)}<span class="unit">${ul}</span>`;
+  document.getElementById('stat-count').textContent = data.length;
+
+  const alertBar = document.getElementById('alert-bar');
+  const alertBar_C = latest.temp_c;
+  alertBar.className = alertBar_C > ALERT_THRESHOLD_C ? 'alert-bar visible' : 'alert-bar';
+
+  renderChart(data);
+  renderTable(data);
+}
+
+async function loadData() {
+  const errEl = document.getElementById('error-msg');
+  errEl.className = 'error-msg';
+
+  try {
+    const data = await fetchReadings(currentHours);
+    allData = data;
+
+    if (!data.length) {
+      updateStatus(false);
+      document.getElementById('temp-c').innerHTML = `--<span class="unit">${unitLabel()}</span>`;
+      document.getElementById('temp-f').textContent = '--';
+      document.getElementById('table-body').innerHTML = '<div class="loading">no data in this range</div>';
+      return;
+    }
+
+    updateStatus(true);
+
+    renderAll(data);
+
+  } catch (e) {
+    updateStatus(false);
+    errEl.className = 'error-msg visible';
+    errEl.textContent = `Connection error: ${e.message}`;
+  }
+}
+
+function setRange(hours, btn) {
+  currentHours = hours;
+  document.querySelectorAll('.pill').forEach(p => p.classList.remove('active'));
+  btn.classList.add('active');
+  loadData();
+}
+
+loadData();
+setInterval(loadData, 30000);
+</script>
+</body>
+</html>
