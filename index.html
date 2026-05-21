@@ -400,7 +400,7 @@
   <header>
     <div class="logo">Aqua<span>Monitor</span> HQ</div>
     <div style="display:flex;align-items:center;gap:10px;">
-      <button class="unit-toggle" id="unit-toggle" onclick="toggleUnit()">°C</button>
+      <button class="unit-toggle" id="unit-toggle" onclick="toggleUnit()">°F</button>
       <div class="status-pill">
         <div class="dot" id="status-dot"></div>
         <span id="status-text">connecting...</span>
@@ -417,8 +417,8 @@
   <div class="temp-hero">
     <div class="temp-left">
       <div class="temp-label">Live temperature</div>
-      <div class="temp-value" id="temp-c">--<span class="unit">°C</span></div>
-      <div class="temp-f" id="temp-f">-- °F</div>
+      <div class="temp-value" id="temp-c">--<span class="unit">°F</span></div>
+      <div class="temp-f" id="temp-f">-- °C</div>
     </div>
     <div class="temp-right">
       <div class="sensor-badge" id="sensor-name">sensor: --</div>
@@ -430,11 +430,11 @@
   <div class="stats-row">
     <div class="stat-card">
       <div class="stat-label">Min (24h)</div>
-      <div class="stat-value" id="stat-min">--<span class="unit">°C</span></div>
+      <div class="stat-value" id="stat-min">--<span class="unit">°F</span></div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Max (24h)</div>
-      <div class="stat-value" id="stat-max">--<span class="unit">°C</span></div>
+      <div class="stat-value" id="stat-max">--<span class="unit">°F</span></div>
     </div>
     <div class="stat-card">
       <div class="stat-label">Readings</div>
@@ -473,7 +473,7 @@ const ALERT_THRESHOLD_C = 30;
 let chart = null;
 let currentHours = 1;
 let allData = [];
-let useFahrenheit = false;
+let useFahrenheit = true;
 
 function toggleUnit() {
   useFahrenheit = !useFahrenheit;
